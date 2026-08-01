@@ -21,9 +21,9 @@ export function useFlashcards(deckId: string) {
     setLoading(false);
   };
 
-  // ✅ Create multiple flashcards with user_id automatically added
+  //Create multiple flashcards with user_id automatically added
   const createMultipleFlashcards = async (
-    flashcards: { question: string; answer: string }[]
+    flashcards: { question: string; answer: string }[],
   ) => {
     if (!deckId) return;
     setLoading(true);
@@ -41,7 +41,7 @@ export function useFlashcards(deckId: string) {
 
       // Filter out empty question-answer pairs
       const validCards = flashcards.filter(
-        (card) => card.question.trim() && card.answer.trim()
+        (card) => card.question.trim() && card.answer.trim(),
       );
 
       if (validCards.length === 0) {
@@ -54,8 +54,8 @@ export function useFlashcards(deckId: string) {
         validCards.map((c) => ({
           ...c,
           deck_id: deckId,
-          user_id: user.id, // ✅ Add user_id here
-        }))
+          user_id: user.id,
+        })),
       );
 
       if (error) throw error;
@@ -65,6 +65,36 @@ export function useFlashcards(deckId: string) {
       return data;
     } catch (err: any) {
       setError(err.message || "Failed to create flashcards");
+      throw err; // let the caller show feedback / keep the form intact
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateFlashcard = async (
+    id: string,
+    updates: { question?: string; answer?: string },
+  ) => {
+    setError(null);
+
+    try {
+      const { data, error } = await supabase
+        .from("flashcards")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Update local state immediately
+      setFlashcards((prev) =>
+        prev.map((card) => (card.id === id ? data : card)),
+      );
+
+      return data;
+    } catch (err: any) {
+      setError(err.message || "Failed to update flashcard");
     } finally {
       setLoading(false);
     }
@@ -72,11 +102,26 @@ export function useFlashcards(deckId: string) {
 
   // Delete a flashcard
   const deleteFlashcard = async (id: string) => {
-    setLoading(true);
-    const { error } = await supabase.from("flashcards").delete().eq("id", id);
-    if (error) setError(error.message);
-    else setFlashcards((prev) => prev.filter((f) => f.id !== id));
-    setLoading(false);
+    setError(null);
+
+    try {
+      const { data, error } = await supabase
+        .from("flashcards")
+        .delete()
+        .eq("id", id)
+        .select();
+
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error("Delete failed: permission denied.");
+      }
+
+      setFlashcards((prev) => prev.filter((f) => f.id !== id));
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return {
@@ -86,5 +131,6 @@ export function useFlashcards(deckId: string) {
     fetchFlashcards,
     createMultipleFlashcards,
     deleteFlashcard,
+    updateFlashcard,
   };
 }

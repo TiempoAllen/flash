@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Roboto_Mono } from "next/font/google";
 import "./globals.css";
 
-export const robotoMono = Roboto_Mono({
+const robotoMono = Roboto_Mono({
   subsets: ["latin"],
   weight: ["400", "700"],
 });
